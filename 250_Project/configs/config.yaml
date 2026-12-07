@@ -7,6 +7,8 @@ spectroscopy:
   consistent_if_shift_below_eV: 0.04
   distinct_if_left_shift_at_least_eV: 0.06
   narrow_peak_width_ratio_below: 0.95
+  strong_left_shift_eV: 0.08            # Step 6: left shift this big + nitrogen -> Distinct even if not narrower
+                                        # (practice plateau 0.065-0.12; 0.08 = the generator's doped-row definition)
   uncertainty_eV: 0.02
   smoothing_sigma_points: 2             # smoothing before finding and fitting peaks; 1 point = 0.01 V
   second_peak_window_V: [4.6, 6.3]      # where to look for the second resonance in the reference

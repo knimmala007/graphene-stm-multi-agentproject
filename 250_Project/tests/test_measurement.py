@@ -17,7 +17,7 @@ def config():
     c = copy.deepcopy(load_config())
     c["quality"]["min_snr"] = 5.0
     c["spectroscopy"].update(consistent_if_shift_below_eV=0.04, distinct_if_left_shift_at_least_eV=0.06,
-                             narrow_peak_width_ratio_below=0.95)
+                             narrow_peak_width_ratio_below=0.95, strong_left_shift_eV=0.08)
     return c
 
 

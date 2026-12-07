@@ -14,6 +14,8 @@ Decision rules (values live in `configs/config.yaml`, never hard-code them):
 - shift = peak position at the spot minus peak position in the reference (negative = moved left)
 - |shift| < 0.04 eV -> Consistent
 - left shift >= 0.06 eV AND narrower peak (width ratio < 0.95) AND XPS N 1s peak at 398.4 eV -> Distinct
+- Step 6 addition: left shift >= 0.08 eV (`strong_left_shift_eV`) AND XPS N 1s peak -> Distinct even if the peak
+  is not narrower (width is unreliable, especially after averaging re-measures). Kept by the 5-fold check.
 - everything else (including the 0.04–0.06 grey zone) -> Inconclusive, then use the follow-up budget:
   2 re-measures and 1 line scan (13 points, 0.25 nm apart)
 

@@ -16,6 +16,7 @@ RULES = {
     "odd_shape":    ("Inconclusive", "The peak has extra bumps (merged peaks), so its width means nothing."),
     "consistent":   ("Consistent",   "The peak did not move: looks like pristine graphene."),
     "distinct":     ("Distinct",     "Peak moved left, got narrower, and the sample contains nitrogen."),
+    "distinct_strong": ("Distinct",  "Peak moved far left (a big shift) and the sample contains nitrogen."),
     "right_shift":  ("Inconclusive", "The peak moved RIGHT, which nitrogen does not do (maybe an island edge)."),
     "grey_zone":    ("Inconclusive", "The peak moved left, but too little to be sure (grey zone)."),
     "no_nitrogen":  ("Inconclusive", "The peak moved left, but XPS found no nitrogen in the sample."),
@@ -32,7 +33,8 @@ RELEVANT = {
     "consistent": ("quality", "spectroscopy"), "right_shift": ("quality", "spectroscopy"),
     "grey_zone": ("quality", "spectroscopy"), "still_uncertain": ("quality", "spectroscopy"),
     "line_scan_match": ("spectroscopy",),
-    "distinct": ("quality", "spectroscopy", "sample"), "no_nitrogen": ("quality", "spectroscopy", "sample"),
+    "distinct": ("quality", "spectroscopy", "sample"), "distinct_strong": ("quality", "spectroscopy", "sample"),
+    "no_nitrogen": ("quality", "spectroscopy", "sample"),
     "not_narrow": ("quality", "spectroscopy", "sample"),
 }
 
@@ -48,12 +50,14 @@ def apply_rules(quality, spectro, sample, config):
       right_shift                          - shift is at or above +consistent_if_shift_below_eV
       grey_zone                            - moved left, but less than distinct_if_left_shift_at_least_eV
       no_nitrogen                          - moved left far enough, but nitrogen_present is not True
+      distinct_strong                      - nitrogen True and shift at or beyond -strong_left_shift_eV (width ignored)
       not_narrow                           - moved left far enough, nitrogen True, width ratio not below the bar
     """
     s = config["spectroscopy"]
     consistent_below = s["consistent_if_shift_below_eV"]       # 0.04
     distinct_at_least = s["distinct_if_left_shift_at_least_eV"]  # 0.06
     narrow_below = s["narrow_peak_width_ratio_below"]          # 0.95
+    strong = s.get("strong_left_shift_eV")                     # missing from the config = rule switched off
     shift = spectro.get("shift_eV")
     ratio = spectro.get("width_ratio")
     nitrogen = sample.get("nitrogen_present")
@@ -75,6 +79,9 @@ def apply_rules(quality, spectro, sample, config):
     # 3. Far enough left. Nitrogen is checked before width, so not_narrow always means "nitrogen is there".
     elif nitrogen is not True:
         name = "no_nitrogen"
+    # 4. A big left shift with nitrogen is enough on its own: width is unreliable (averaging widens peaks).
+    elif strong is not None and shift <= -strong:
+        name = "distinct_strong"
     elif ratio >= narrow_below:
         name = "not_narrow"
     else:
@@ -105,7 +112,7 @@ def error_bar_clears_line(rule, shift, bar, config):
     s = config["spectroscopy"]
     if rule == "consistent":
         return abs(shift) + bar < s["consistent_if_shift_below_eV"]
-    if rule == "distinct":
+    if rule in ("distinct", "distinct_strong"):
         return shift + bar <= -s["distinct_if_left_shift_at_least_eV"]
     return True
 

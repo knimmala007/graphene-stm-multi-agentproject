@@ -14,7 +14,7 @@ def config():
     """A copy of the config with the CLAUDE.md thresholds fixed, so Step 6 tuning cannot break these tests."""
     c = copy.deepcopy(load_config())
     c["spectroscopy"].update(consistent_if_shift_below_eV=0.04, distinct_if_left_shift_at_least_eV=0.06,
-                             narrow_peak_width_ratio_below=0.95)
+                             narrow_peak_width_ratio_below=0.95, strong_left_shift_eV=0.08)
     return c
 
 
@@ -50,7 +50,7 @@ def test_consistent_edge(config):
 
 def test_distinct_needs_all_three_and_boundary_counts(config):
     assert apply_rules(*verdicts(shift=-0.06, ratio=0.94, nitrogen=True), config) == ("Distinct", "distinct")
-    assert rule(config, shift=-0.10, ratio=0.95, nitrogen=True) == "not_narrow"   # exactly 0.95 is not narrower
+    assert rule(config, shift=-0.07, ratio=0.95, nitrogen=True) == "not_narrow"   # exactly 0.95 is not narrower
     assert rule(config, shift=-0.10, ratio=0.80, nitrogen=False) == "no_nitrogen"
     assert rule(config, shift=-0.10, ratio=0.80, nitrogen=None) == "no_nitrogen"  # unknown never gives Distinct
 
@@ -68,8 +68,9 @@ def test_right_shift_and_grey_zone(config):
 
 def test_every_rule_gives_its_listed_label(config):
     cases = [dict(passed=False), dict(fit_ok=False), dict(odd=True), dict(shift=0.0),
-             dict(shift=-0.1, ratio=0.8), dict(shift=0.1), dict(shift=-0.05),
-             dict(shift=-0.1, ratio=0.8, nitrogen=False), dict(shift=-0.1, ratio=1.0)]
+             dict(shift=-0.07, ratio=0.8), dict(shift=0.1), dict(shift=-0.05),
+             dict(shift=-0.1, ratio=0.8, nitrogen=False), dict(shift=-0.07, ratio=1.0),
+             dict(shift=-0.1, ratio=1.0)]
     names = set()
     for kw in cases:
         label, name = apply_rules(*verdicts(**kw), config)
@@ -191,3 +192,22 @@ def test_output_records_votes_confidence_and_reasons(practice_cases, config):
     assert 0.0 <= out["confidence"] <= 1.0
     assert set(out["confidence_parts"]) <= {"quality", "spectroscopy", "sample"}
     assert len(out["reasons"]) >= 4 and "confidence" in out["reason"]
+
+
+# --- Step 6: strong left shift ------------------------------------------------------------------------
+def test_strong_left_shift_with_nitrogen_is_distinct_even_if_wide(config):
+    assert apply_rules(*verdicts(shift=-0.08, ratio=1.05, nitrogen=True), config) == ("Distinct", "distinct_strong")
+    assert rule(config, shift=-0.079, ratio=1.05, nitrogen=True) == "not_narrow"     # just short of the line
+    assert rule(config, shift=-0.12, ratio=1.05, nitrogen=False) == "no_nitrogen"    # still needs nitrogen
+    assert rule(config, shift=-0.12, ratio=0.80, nitrogen=True) == "distinct_strong"
+
+
+def test_strong_rule_is_off_when_the_key_is_missing(config):
+    del config["spectroscopy"]["strong_left_shift_eV"]
+    assert rule(config, shift=-0.12, ratio=1.05, nitrogen=True) == "not_narrow"
+
+
+def test_strong_distinct_after_repeats_needs_its_error_bar_past_minus_006(config):
+    from agents.orchestrator.orchestrator import error_bar_clears_line
+    assert error_bar_clears_line("distinct_strong", -0.10, 0.02, config) is True
+    assert error_bar_clears_line("distinct_strong", -0.08, 0.03, config) is False
