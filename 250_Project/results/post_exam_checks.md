@@ -101,10 +101,45 @@ the rules correctly on realistic curves, not that they work on a new lab's sampl
 - Held out by map, the method keeps 100% on one measurement. The tuned SNR bar (4.7) is the fragile value, and the strong-shift value (0.08) is robust.
 - Synthetic data from 4 maps and 1 XPS curve. Not proof on a new lab's samples.
 
+## Part 2 (added later): Boundary cases, ablation of every agent, v2, strong rule undone
+
+Everything here was made **after the exam**. Only "v1 frozen, exam" is a clean, run-once score.
+
+**Boundary case type** (`results/boundary_v1.md`): 60 mixed-site spots from maps 4b/5b/5c (7c has none); the answer is Inconclusive.
+The 600 practice/exam cases rebuild byte-for-byte (fingerprints checked by the orchestrator).
+
+**Ablation of every agent** (`results/ablation.md`), leave one agent out, after follow-up (practice / exam, full = 289 / 291):
+
+| Removed | Practice | Exam | Main loss |
+|---|---|---|---|
+| Measurement agent | 242 (−47) | 242 (−49) | noisy + patch_edge_right |
+| Sample agent (XPS) | 259 (−30) | 261 (−30) | doped_missing_xps |
+| Strong-left-shift rule | 281 (−8) | 282 (−9) | clean_doped |
+| Quality agent | 283 (−6) | 289 (−2) | noisy (−15/−19 on one measurement) |
+| Width test | 289 (0) | 291 (0) | redundant once the strong rule exists |
+| Odd-shape check | 289 (0) | 293 (+2) | adds nothing here |
+
+Weakest link: the SNR check on the averaged spectrum, which causes 17 of the 20 follow-up misses.
+
+**Versions compared** (`results/compare_configs.md`), one measurement / after follow-up:
+
+| System | Practice | Exam | Boundary |
+|---|---|---|---|
+| v1 frozen | 300 / 289 | 300 / 291 | 29 / 28 (31 wrong Distinct) |
+| v1 without strong rule | 292 / 281 | 290 / 282 | 59 / 59 (1 wrong Distinct) |
+| v2 (SNR fix, tuned on practice) | 300 / 295 | 300 / 295 | 29 / 28 (31 wrong Distinct) |
+
+**Limits-slide sentence:** the Step 6 strong-left-shift rule lifted practice to 300/300, but Boundary shows it calls mixed sites
+Distinct (31/60). Removing it fixes Boundary but loses 8–9 doped spots, so no single rule set wins everywhere. v2's SNR fix
+targets a different weakness (noisy spots). Frozen v1 and its 291/300 exam stay the official result.
+
 ## Re-run (from the project root, `.venv` active)
 ```
 python tests/ablation.py
 python tests/leave_one_map_out.py
+python tests/run_boundary.py --config configs/config.yaml --out results/boundary_v1.md --label "frozen v1"
+python tests/compare_configs.py
+python tests/tune_v2.py --report
 python -m pytest tests -q
 git log -p -- configs/config.yaml
 git merge-base --is-ancestor e6bf137 57716f2 && echo freeze-before-exam

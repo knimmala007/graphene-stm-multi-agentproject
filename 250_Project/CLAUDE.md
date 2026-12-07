@@ -30,8 +30,13 @@ Decision rules (values live in `configs/config.yaml`, never hard-code them):
   `python src/dataset/generate_dataset.py --templates data/digitised/spectra --out data/synthetic_dataset --no-zip`
   (add `--boundary 60 --boundary-only` for the Boundary set)
 - `src/dataset/generate_dataset.py` builds the 600 cases and holds the `Case` loader, `fer_fit` and `baseline_label`
-- `agents/` one folder per agent (empty for now, see `agents/README.md`)
-- `configs/config.yaml` thresholds; `tests/` exam runner and tests (empty for now)
+- `agents/` one folder per agent: frozen v1, the agents behind the exam result
+- `configs/config.yaml` frozen v1 thresholds; `tests/` scorers, exam runner and tests
+- Built after the exam (report only, never used for the exam result):
+  `data/synthetic_dataset/cases/boundary/` 60 Boundary cases (B0001-B0060) + `manifest_boundary.csv`;
+  `agents_v2/` + `configs/config_v2.yaml` v2 agents (fairer SNR on averaged spectra), tuned on practice only;
+  `configs/config_no_strong.yaml` = frozen config without the Step 6 strong-left-shift rule;
+  `tests/compare_configs.py` scores v1, v1-no-strong and v2 on practice, exam and Boundary
 - `docs/handoff_deck_source/` source of the 42-slide handoff deck (do not edit)
 - `docs/UI_SPEC.md` full spec for the Streamlit demo (Session 4)
 
@@ -135,7 +140,11 @@ git commit -m "Step N: short plain description"
 ```
 
 ## Open items (do not silently decide these — ask the owner)
-1. The `Boundary` case type is not generated yet (the generator has 7 types).
+1. RESOLVED (Step 9.7): `Boundary` = mixed site at a doped-patch edge (left shift >= 0.06 eV, broader peak with
+   width ratio >= 1.0, nitrogen present). The answer is Inconclusive on one measurement and after follow-up. It is generated
+   opt-in (`--boundary N`, its own seed stream), so the 600 practice/exam cases stay byte-identical. Frozen v1 gets
+   28/60 after follow-up (the Step 6 strong-left-shift rule calls 31 of them Distinct). Without that rule: 59/60, but 8-9 doped spots are lost on
+   practice/exam. The owner chose to keep config.yaml frozen and record the trade-off (`results/compare_configs.md`).
 2. The v3.1 slide results did not come from this dataset.
 3. Needle count is assumed to be 8 (`--n-tips 8`); waiting on a teammate to confirm.
 4. The shape check is on the FIRST peak in the deck but the SECOND resonance in the code. Ask before Step 2.
