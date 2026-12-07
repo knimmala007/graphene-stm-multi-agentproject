@@ -28,6 +28,7 @@ Decision rules (values live in `configs/config.yaml`, never hard-code them):
 - `agents/` one folder per agent (empty for now, see `agents/README.md`)
 - `configs/config.yaml` thresholds; `tests/` exam runner and tests (empty for now)
 - `docs/handoff_deck_source/` source of the 42-slide handoff deck (do not edit)
+- `docs/UI_SPEC.md` full spec for the Streamlit demo (Session 4)
 
 ## Rules you must follow
 1. **Practice vs exam.** Tune thresholds on `practice` ONLY. Freeze them. Run `exam` once at the end.
@@ -91,12 +92,35 @@ Done when: practice accuracy on one measurement is at least the baseline's pract
 - Step 8. Done check. The project is finished when: all agents have passing tests, the exam has been run once,
   the results file and confusion table are saved, and exam accuracy is compared with the 93.7% baseline.
 
-### Session 4: Demo (Step 9, optional)
-- Precompute results for all 600 cases into one CSV so the app loads instantly.
-- Write `app.py` in Streamlit with three screens: pick a case and plot spot vs reference; show each agent's verdict and the
-  Orchestrator's label (with follow-up if Inconclusive); reveal the answer key and the exam scores.
-- Host on Streamlit Community Cloud (or Hugging Face Spaces) and keep a local copy as a backup. No database needed:
-  data lives in the repo as files.
+-Step 9:
+Check the process. Look at which values config.yaml changed in Step 6, whether any new rule was added (and CLAUDE.md updated), and that the freeze commit comes before the exam run.
+Look at the misses (9 exam, 11 practice). They're all noisy cases after follow-up. Find out whether a better follow-up could fix them, or whether the answer key is itself uncertain there. That's your honest "limits" slide.
+Add a harder test. The strongest option is leave-one-map-out: hold out one whole map as the exam. That removes the neighbouring-row issue. The missing Boundary case type would also stress the agents.
+Add an ablation table. Score shift only, shift plus width, then add XPS, then add follow-up. For a project about multi-agent comparison, showing each agent's contribution is more convincing than a single accuracy number.
+
+### Session 4: Demo app (Step 9, optional)
+Build a two-screen Streamlit app. **The full UI spec is `docs/UI_SPEC.md`: read it first and follow it exactly.**
+Show a plan first (files, what each screen contains) and wait for "go".
+
+Summary (the spec has every dropdown, button, figure, colour, state and the animation timing):
+- Before the app, write `tests/precompute_results.py`, which runs the frozen agents on all 600 cases and saves
+  `results/all_predictions.csv`. No database: data stays as files in the repo.
+- **Screen 1, pick a spot:** title "Multi agent comparison in STM sites"; spot-set toggle (Exam or Practice), case-type dropdown
+  (All types plus the 7 types), spot dropdown, "Random spot" button, "Run agents" button, and the spot-versus-reference plot.
+  The plot redraws on every change and shows evidence only, with no verdict.
+- **Screen 2, agents at work:** progress bar; four agent cards revealed in order (Quality with SNR bar and threshold tick,
+  Spectroscopy with mini curves, shift and width ratio, Sample with the XPS curve and 398.4 eV marker, Measurement with a dashed
+  "Not needed" state or a used state); a shift ruler with green, amber and blue zones read from `config.yaml`; buttons
+  Run agents, Reset and Back to spot; a coloured verdict banner with a reason; "Reveal answer"; and an "Exam scores" expander.
+- Read the answer key only after "Reveal answer". Never show made-up numbers: if the exam file is missing, say "Run the exam first."
+- Use matplotlib for charts and add only `streamlit` to `requirements.txt`. Ask before adding any other package.
+- Optional upgrade, only if asked: replace screen 1's dropdowns with a clickable graphene honeycomb sheet. Regions map to case
+  types: middle -> clean_pristine, tip_offset_pristine; patch -> clean_doped, grey_zone_shift; patch edge -> patch_edge_right;
+  noisy area -> noisy_spectrum, doped_missing_xps. Caption it: "Illustration: each click draws a real measured spot of that type."
+
+**Done when:** the acceptance checklist at the end of `docs/UI_SPEC.md` is fully ticked, `streamlit run app.py` works locally, and
+the label for a spot equals the label `tests/run_exam.py` gives for that spot. Then host on Streamlit Community Cloud (or Hugging
+Face Spaces), and keep a local copy and screenshots of both screens as a backup.
 
 ## Commit rhythm (keep it simple)
 ```
