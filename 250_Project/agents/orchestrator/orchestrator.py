@@ -170,7 +170,8 @@ def agent_strengths(rule, quality, spectro, sample, config, shift_error=None, sc
     s, o = config["spectroscopy"], config["orchestrator"]
     uncertainty = shift_error if shift_error else s["uncertainty_eV"]
     out = {}
-    snr, min_snr = quality.get("snr"), config["quality"]["min_snr"]
+    snr = quality.get("snr")
+    min_snr = quality.get("min_snr") or config["quality"]["min_snr"]   # the bar this verdict was judged against
     out["quality"] = clip01(abs(snr - min_snr) / min_snr) if snr is not None else 0.0
 
     shift, ratio = spectro.get("shift_eV"), spectro.get("width_ratio")

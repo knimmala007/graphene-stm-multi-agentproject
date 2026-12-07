@@ -130,3 +130,21 @@ def test_measurement_never_reads_the_answer_key():
     source = (Path(__file__).resolve().parents[1] / "agents" / "measurement" / "measurement.py").read_text()
     for word in ("key", "expected_label", "manifest", "exam"):
         assert word not in source, word
+
+
+# --- Step 6: separate SNR bar for the averaged spectrum ----------------------------------------------
+def test_averaged_quality_config_uses_its_own_bar(config):
+    from agents.measurement.measurement import averaged_quality_config
+    config["measurement"]["min_snr_after_remeasure"] = 4.7
+    new = averaged_quality_config(config)
+    assert new["quality"]["min_snr"] == 4.7
+    assert config["quality"]["min_snr"] == 5.0                 # the first call's bar is untouched
+    del config["measurement"]["min_snr_after_remeasure"]
+    assert averaged_quality_config(config)["quality"]["min_snr"] == 5.0
+
+
+def test_remeasure_verdict_records_the_bar_it_used(practice_cases, config):
+    config["measurement"]["min_snr_after_remeasure"] = 4.7
+    c = Case(ROOT / "data" / "synthetic_dataset" / "cases" / "practice" / f"{practice_cases('noisy_spectrum')[0].case_id}.json")
+    out = measurement_agent(c, "quality_fail", config)
+    assert out["quality"]["min_snr"] == 4.7

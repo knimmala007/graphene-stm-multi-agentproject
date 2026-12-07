@@ -26,6 +26,8 @@ measurement:
   remeasure_budget: 2
   line_scan_points: 13
   line_scan_step_nm: 0.25
+  min_snr_after_remeasure: 4.7  # Step 6: SNR bar for the AVERAGED spectrum (first call still uses quality.min_snr)
+                                # safe band on practice 4.55-4.8 (below 4.55 adds wrong Consistent); 4.7 = middle
   min_shift_error_eV: 0.005   # smallest error bar on a shift after repeats: half the 0.01 V grid step
   error_bar_z: 1.0            # error bar = z x max(standard error of the readings, min_shift_error_eV)
 orchestrator:

@@ -11,6 +11,8 @@ It does NOT decide the label (the Orchestrator does). What it does depends on WH
                 (13 points, 0.25 nm apart) shows how the shift changes with position.
   anything else Nothing to gain from more data (such as no nitrogen in the sample): spend nothing.
 """
+import copy
+
 import numpy as np
 
 from agents.common import load_config
@@ -47,6 +49,20 @@ def shift_statistics(shifts):
     return mean, spread, spread / np.sqrt(len(good))
 
 
+def averaged_quality_config(config):
+    """Config for judging the AVERAGED spectrum: same as config, but min_snr = measurement.min_snr_after_remeasure.
+
+    Why a separate bar: averaging three curves raises the true SNR by about sqrt(3), but our SNR estimate reads
+    low on averaged doped peaks. If that setting is missing, the normal quality.min_snr is used.
+    """
+    bar = config.get("measurement", {}).get("min_snr_after_remeasure")
+    if bar is None:
+        return config
+    new = copy.deepcopy(config)
+    new["quality"]["min_snr"] = bar
+    return new
+
+
 def remeasure_and_check(case, config):
     """Spend both re-measures. Return Quality and Spectroscopy on the average, plus the shift of each reading."""
     spectra = [np.asarray(case.spot, dtype=float)]
@@ -55,7 +71,7 @@ def remeasure_and_check(case, config):
     single_shifts = [spectroscopy_agent(case, config, spectrum=s)["shift_eV"] for s in spectra]
     mean, spread, error = shift_statistics(single_shifts)
     avg = average_spectra(spectra)
-    quality = quality_agent(case, config, spectrum=avg)
+    quality = quality_agent(case, averaged_quality_config(config), spectrum=avg)
     spectro = spectroscopy_agent(case, config, spectrum=avg)
     return {
         "action": "remeasure",
