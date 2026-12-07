@@ -30,6 +30,10 @@ The seven case types (the answer key says which one each case is)
  6 patch_edge_right    near an island edge: peaks moved RIGHT of the     -> Inconclusive; a line scan walks
                        reference                                           back to the reference (Consistent)
  7 doped_missing_xps   spectrum looks doped but XPS shows no N peak      -> Inconclusive (no follow-up helps)
+ 8 boundary (opt-in)   mixed site at a doped-patch edge: left shift      -> Inconclusive (no follow-up helps)
+                       >= 0.06 eV but a BROADER peak, XPS shows N.
+                       Only made with --boundary N, into cases/boundary/ (ids B0001...) with its own seeds;
+                       uses every row of the maps (no practice/exam blocks), so practice and exam stay unchanged.
 
 Each case stores two answers: `expected_label` (what ONE measurement supports) and
 `expected_label_after_followup` (what the Measurement agent should reach after using its budget).
@@ -83,11 +87,21 @@ CASE_TYPES = {
     "noisy_spectrum":      "Inconclusive",
     "patch_edge_right":    "Inconclusive",
     "doped_missing_xps":   "Inconclusive",
+    "boundary":            "Inconclusive",   # opt-in only (--boundary N); NOT in DEFAULT_COUNTS
 }
 DEFAULT_COUNTS = {   # per split; sums to 300
     "clean_pristine": 55, "tip_offset_pristine": 40, "clean_doped": 80, "grey_zone_shift": 35,
     "noisy_spectrum": 30, "patch_edge_right": 30, "doped_missing_xps": 30,
 }
+SPLIT_CODES = {"practice": 0, "exam": 1, "boundary": 2}   # part of each case's random seed
+ID_LETTER = {"practice": "P", "exam": "E", "boundary": "B"}
+MANIFEST_FIELDS = ("case_id", "split", "case_type", "expected_label", "expected_label_after_followup",
+                   "underlying_truth", "resolvable_by", "world_map", "spot_position_nm",
+                   "true_second_resonance_shift_eV", "fwhm_ratio_spot_over_reference", "tip_id", "tip_offset_V",
+                   "noise_sigma", "snr_single", "snr_after_two_remeasures", "xps_n_peak_amplitude", "seed")
+# Boundary (mixed site) rows: second resonance moved left by at least this much, but the peak is NOT narrower
+BOUNDARY_MAX_SHIFT = -0.06
+BOUNDARY_MIN_FWHM_RATIO = 1.0
 
 
 # ----------------------------------------------------------------------------- spectrum helpers
@@ -154,11 +168,21 @@ class World:
         self.fwhm_ratio = np.array([fer_fit(self.V, self.A[i], self.fer2[i], 0.30)[2] for i in range(len(self.P))]) / fw_ref
 
     def rows(self, cond, split):
-        parity = 0 if split == "practice" else 1
-        keep = cond & (self.block % 2 == parity)
+        """Row numbers that meet `cond`, away from the map ends. Practice uses even 0.4 nm blocks, exam odd blocks;
+        the opt-in "boundary" split uses every block (it is a new case type on the same maps, not new maps)."""
+        if split == "boundary":
+            keep = cond
+        else:
+            parity = 0 if split == "practice" else 1
+            keep = cond & (self.block % 2 == parity)
         lo, hi = self.P.min() + 1.5, self.P.max() - 1.5      # leave room for the +-1.5 nm line scan
         inner = keep & (self.P >= lo) & (self.P <= hi)
         return np.where(inner if inner.any() else keep)[0]
+
+    def boundary_mask(self):
+        """True for rows on a doped-patch edge (a mixed site): moved left a lot, yet the peak is broader, not
+        narrower, because two overlapping peaks are seen at once."""
+        return (self.shift <= BOUNDARY_MAX_SHIFT) & (self.fwhm_ratio >= BOUNDARY_MIN_FWHM_RATIO)
 
     def spectrum_at(self, pos):
         """Clean dZ/dV spectrum (on the map's own V grid) at a position, interpolating between rows."""
@@ -239,7 +263,7 @@ def round_list(a, nd=3):
 
 
 def build_case(worlds, xps, ctype, split, idx, master_seed, cfg):
-    seq = np.random.SeedSequence([master_seed, 0 if split == "practice" else 1, idx])
+    seq = np.random.SeedSequence([master_seed, SPLIT_CODES[split], idx])
     rng = np.random.default_rng(seq)
     case_seed = int(seq.generate_state(1)[0])
     tip_rng = np.random.default_rng([master_seed, 777])
@@ -296,6 +320,16 @@ def build_case(worlds, xps, ctype, split, idx, master_seed, cfg):
             pos = float(w.P[r])
             underlying = "Consistent"
             xps_amp = float(rng.uniform(0.8, 1.3)) if rng.random() < 0.5 else 0.0
+    elif ctype == "boundary":   # mixed site at a doped-patch edge: big left shift but a BROADER peak, N present
+        w, rows = None, np.array([], int)
+        dp = [x for x in worlds.values() if x.name != "7c"]      # 7c has no left-shifted rows
+        while rows.size == 0:
+            w = dp[int(rng.integers(len(dp)))]
+            rows = w.rows(w.boundary_mask(), split)
+        r = int(rng.choice(rows))
+        pos = float(w.P[r])
+        underlying = "Mixed"
+        xps_amp = float(rng.uniform(0.8, 1.3))
     else:
         raise ValueError(ctype)
 
@@ -358,7 +392,7 @@ def build_case(worlds, xps, ctype, split, idx, master_seed, cfg):
         far = [abs(x) for x in (scan_shift[-1], scan_shift[0])]
         if min(far) < 0.04 and n_clipped < SCAN_N // 2:
             after, resolvable = "Consistent", "line_scan"
-    cid = ("P" if split == "practice" else "E") + f"{idx + 1:04d}"
+    cid = ID_LETTER[split] + f"{idx + 1:04d}"
     key = dict(
         case_id=cid, split=split, case_type=ctype, seed=case_seed,
         expected_label=label, expected_label_after_followup=after, underlying_truth=underlying,
@@ -466,6 +500,29 @@ def baseline_label(c, snr_threshold=5.0, shift_consistent=0.04, shift_distinct=0
 
 
 # ----------------------------------------------------------------------------- main
+def write_cases(worlds, xps, order, split, out, seed, cfg):
+    """Build one case per entry of `order` (a list of case-type names), save each as <out>/cases/<split>/<id>.json
+    and return one manifest row (a dict) per case."""
+    d = os.path.join(out, "cases", split)
+    os.makedirs(d, exist_ok=True)
+    rows = []
+    for i, ctype in enumerate(order):
+        case = build_case(worlds, xps, ctype, split, i, seed, cfg)
+        with open(os.path.join(d, case["case_id"] + ".json"), "w") as f:
+            json.dump(case, f, separators=(",", ":"))
+        k = case["answer_key"]
+        rows.append({c: k[c] for c in MANIFEST_FIELDS})
+    return rows
+
+
+def write_manifest(rows, path):
+    """Save manifest rows as a CSV file with one column per field in MANIFEST_FIELDS."""
+    with open(path, "w", newline="") as f:
+        wr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        wr.writeheader()
+        wr.writerows(rows)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--templates", default=".", help="folder with the digitised CSV files")
@@ -477,6 +534,11 @@ def main():
     ap.add_argument("--snr-threshold", type=float, default=5.0, help="Quality agent's minimum SNR (assumed 5)")
     ap.add_argument("--drift-nm", type=float, default=0.05, help="tip drift between re-measures (nm, rms)")
     ap.add_argument("--no-zip", action="store_true")
+    ap.add_argument("--boundary", type=int, default=0, help="ALSO write this many Boundary (mixed-site) cases to "
+                    "<out>/cases/boundary/ (ids B0001...) and <out>/manifest_boundary.csv. 0 = off (default); the "
+                    "practice and exam cases are the same either way")
+    ap.add_argument("--boundary-only", action="store_true", help="write only the Boundary cases (skip practice, "
+                    "exam, manifest.csv, settings.json and the zip)")
     a = ap.parse_args()
 
     tracks = pd.read_csv(os.path.join(a.templates, "fig4b_5b_5c_7c_FER_tracks.csv"))
@@ -485,30 +547,25 @@ def main():
     cfg = dict(n_tips=a.n_tips, snr_threshold=a.snr_threshold, drift_nm=a.drift_nm)
     counts = {k: max(1, int(round(v * a.scale))) for k, v in DEFAULT_COUNTS.items()}
 
+    if a.boundary > 0:   # separate batch with its own seeds (split code 2), so practice/exam are untouched
+        brows = write_cases(worlds, xps, ["boundary"] * a.boundary, "boundary", a.out, a.seed, cfg)
+        write_manifest(brows, os.path.join(a.out, "manifest_boundary.csv"))
+        print(f"wrote {len(brows)} boundary cases to {a.out}/ (manifest_boundary.csv, cases/boundary/)")
+    if a.boundary_only:
+        return
+
     rows = []
     for split in ("practice", "exam"):
-        d = os.path.join(a.out, "cases", split)
-        os.makedirs(d, exist_ok=True)
         order = [t for t, n in counts.items() for _ in range(n)]
         rng = np.random.default_rng([a.seed, 99, 0 if split == "practice" else 1])
         rng.shuffle(order)
-        for i, ctype in enumerate(order):
-            case = build_case(worlds, xps, ctype, split, i, a.seed, cfg)
-            with open(os.path.join(d, case["case_id"] + ".json"), "w") as f:
-                json.dump(case, f, separators=(",", ":"))
-            k = case["answer_key"]
-            rows.append({c: k[c] for c in ("case_id", "split", "case_type", "expected_label",
-                         "expected_label_after_followup", "underlying_truth", "resolvable_by", "world_map",
-                         "spot_position_nm", "true_second_resonance_shift_eV", "fwhm_ratio_spot_over_reference",
-                         "tip_id", "tip_offset_V", "noise_sigma", "snr_single", "snr_after_two_remeasures",
-                         "xps_n_peak_amplitude", "seed")})
-    man = os.path.join(a.out, "manifest.csv")
-    with open(man, "w", newline="") as f:
-        wr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        wr.writeheader()
-        wr.writerows(rows)
+        rows += write_cases(worlds, xps, order, split, a.out, a.seed, cfg)
+    write_manifest(rows, os.path.join(a.out, "manifest.csv"))
+    settings = vars(a).copy()
+    if not a.boundary:   # keep settings.json exactly as before when the boundary batch is off
+        del settings["boundary"], settings["boundary_only"]
     with open(os.path.join(a.out, "settings.json"), "w") as f:
-        json.dump(dict(vars(a), counts=counts, V_grid=[float(V_OUT[0]), float(V_OUT[-1]), 0.01]), f, indent=1)
+        json.dump(dict(settings, counts=counts, V_grid=[float(V_OUT[0]), float(V_OUT[-1]), 0.01]), f, indent=1)
     if not a.no_zip:
         zp = os.path.join(a.out, "cases.zip")
         with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
