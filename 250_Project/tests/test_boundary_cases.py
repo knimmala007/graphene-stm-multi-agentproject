@@ -1,6 +1,5 @@
 """Tests for the opt-in Boundary case type (generator --boundary N) and the Boundary scorer tests/run_boundary.py."""
 import re
-import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -18,18 +17,13 @@ import run_boundary as rb  # noqa: E402
 
 DATA = ROOT / "data" / "synthetic_dataset"
 GENERATOR = ROOT / "src" / "dataset" / "generate_dataset.py"
-TEMPLATE_FILES = [ROOT / "data" / "digitised" / "maps" / f"fig{n}_dZdV_map.csv" for n in ("4b", "5b", "5c", "7c")] + [
-    ROOT / "data" / "digitised" / "maps" / "fig4b_5b_5c_7c_FER_tracks.csv",
-    ROOT / "data" / "digitised" / "spectra" / "fig3_xps_N1s.csv"]
+TEMPLATES = ROOT / "data" / "digitised" / "spectra"   # all six template CSVs (4 maps, FER tracks, XPS) live here
 
 
 @pytest.fixture(scope="module")
-def templates(tmp_path_factory):
-    """The generator wants all six template CSVs in one folder, so copy them into a temporary one."""
-    folder = tmp_path_factory.mktemp("templates")
-    for f in TEMPLATE_FILES:
-        shutil.copy(f, folder)
-    return folder
+def templates():
+    """The folder that holds all six template CSVs the generator reads (it only reads them, never writes)."""
+    return TEMPLATES
 
 
 def run_generator(templates, out, *extra):

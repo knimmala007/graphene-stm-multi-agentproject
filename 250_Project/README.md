@@ -13,7 +13,8 @@ data/
   digitised/
     spectra/    curves as CSV: fig4c (Z-V), fig4d (dZ/dV), fig7b, fig3 XPS, fig2d, fig7d histogram, fig4d_FER_fits
                 (*_A_B.csv = raw trace with gaps; *_filled.csv = gaps interpolated, flagged in the last columns)
-    maps/       fig4b, 5b, 5c, 7c dZ/dV matrices + fig4b_5b_5c_7c_FER_tracks.csv (peak position per row)
+                + fig4b, 5b, 5c, 7c dZ/dV map matrices + fig4b_5b_5c_7c_FER_tracks.csv (peak position per row).
+                All six generator inputs are here: --templates data/digitised/spectra
     overlays/   check pictures: extracted points drawn over the original figure (one per digitised figure)
   synthetic_dataset/
     cases/practice, cases/exam                300 JSON cases each (inputs + answer key)

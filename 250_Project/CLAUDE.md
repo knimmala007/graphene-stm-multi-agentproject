@@ -26,6 +26,9 @@ Decision rules (values live in `configs/config.yaml`, never hard-code them):
 - `data/synthetic_dataset/manifest.csv` one row per case (both splits). The generator also writes `settings.json` next to it,
   but that file is not in the repo.
 - `data/digitised/` curves digitised from the paper; `data/validation/` baseline results
+- `data/digitised/spectra/` holds all six generator inputs (4 maps, FER tracks, XPS). Regenerate with
+  `python src/dataset/generate_dataset.py --templates data/digitised/spectra --out data/synthetic_dataset --no-zip`
+  (add `--boundary 60 --boundary-only` for the Boundary set)
 - `src/dataset/generate_dataset.py` builds the 600 cases and holds the `Case` loader, `fer_fit` and `baseline_label`
 - `agents/` one folder per agent (empty for now, see `agents/README.md`)
 - `configs/config.yaml` thresholds; `tests/` exam runner and tests (empty for now)
