@@ -51,8 +51,15 @@ separate deliverables folder. They suit long runs with many helpers, not this pr
 - Step 0 passes inside `.venv` (`source .venv/bin/activate`).
 - Batch A (Steps 1-3, 3b) and Batch B (Steps 4-5) done; 78 tests pass.
 - Practice: 292/300 one measurement, 281/300 after follow-up (`python tests/run_practice.py [--followups]`).
-- Next: Step 6 tuning on practice. Candidates: width bar ~0.975 (8 wide doped misses); strong-left-shift rule
-  (if it survives, add to config.yaml AND CLAUDE.md before freezing); SNR bar after averaging (14 noisy doped misses).
+- Step 6 done (stratified 5-fold check, `python tests/tune_practice.py`). Kept 2 changes:
+  strong_left_shift_eV 0.08 (292->300 single, 281->286 follow-up) and min_snr_after_remeasure 4.7 (286->289).
+  Rejected: moving 0.04 / 0.06 / min_snr / width bar (no gain or adds wrong Consistent).
+- FROZEN practice: 300/300 one measurement, 289/300 (96.3%, 95% range 94.0-98.3%) after follow-up, worst cell 0.
+- Success rule written BEFORE the exam:
+  - one measurement >= 93.7% (baseline) = beats baseline. 0/300 practice errors -> if nothing is overfit,
+    the true error rate is below ~1% (rule of three), so exam >= 97% = as expected; 93.7-97% = some overfit;
+    below 93.7% = clear overfit, say so in the write-up.
+  - follow-up inside 94.0-98.3% = as expected; below = overfit.
 - Open: keep `min_snr: 5`? (item 5).
 - Open: the public GitHub repo contains the paper PDF and figures from it.
 - Owner's instruction: stop at Step 6 and wait for new instructions.

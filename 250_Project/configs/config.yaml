@@ -1,3 +1,5 @@
+# FROZEN 7 Dec 2026 before the exam (Step 6). Do not change any value after the exam run.
+# Practice at freeze: 300/300 one measurement, 289/300 after follow-up, worst cell 0. tests/test_frozen_config.py guards it.
 # Thresholds the agents read (values from the slides; change here, not in code)
 quality:
   min_snr: 5.0            # ASSUMED - confirm with your slides
