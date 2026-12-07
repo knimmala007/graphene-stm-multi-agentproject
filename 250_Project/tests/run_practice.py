@@ -86,7 +86,8 @@ def main():
         f = out["followup"] or {}
         rows.append({
             "case_id": c.case_id, "case_type": c.key["case_type"], "expected": c.key[answer],
-            "predicted": out["label"], "rule": out["rule"], "first_label": out["first_label"],
+            "predicted": out["label"], "rule": out["rule"], "confidence": out["confidence"],
+            "first_label": out["first_label"], "first_confidence": out["first_confidence"],
             "first_rule": out["first_rule"], "followup_action": f.get("action", ""),
             "snr": q["snr"], "shift_eV": s["shift_eV"], "width_ratio": s["width_ratio"],
             "odd_shape": s["odd_shape"], "nitrogen_present": smp["nitrogen_present"],

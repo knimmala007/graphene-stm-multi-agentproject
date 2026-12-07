@@ -20,6 +20,20 @@ RULES = {
     "grey_zone":    ("Inconclusive", "The peak moved left, but too little to be sure (grey zone)."),
     "no_nitrogen":  ("Inconclusive", "The peak moved left, but XPS found no nitrogen in the sample."),
     "not_narrow":   ("Inconclusive", "The peak moved left and nitrogen is present, but the peak is not narrower."),
+    # The two below are only reached after a follow-up.
+    "still_uncertain": ("Inconclusive", "Even after repeats, the shift's error bar still crosses a decision line."),
+    "line_scan_match": ("Consistent",   "One end of the line scan matches the reference: pristine graphene "
+                                        "next to an island edge."),
+}
+
+# Which agents' evidence matters for each rule (used to weigh them into a confidence score).
+RELEVANT = {
+    "quality_fail": ("quality",), "fit_fail": ("quality",), "odd_shape": ("quality",),
+    "consistent": ("quality", "spectroscopy"), "right_shift": ("quality", "spectroscopy"),
+    "grey_zone": ("quality", "spectroscopy"), "still_uncertain": ("quality", "spectroscopy"),
+    "line_scan_match": ("spectroscopy",),
+    "distinct": ("quality", "spectroscopy", "sample"), "no_nitrogen": ("quality", "spectroscopy", "sample"),
+    "not_narrow": ("quality", "spectroscopy", "sample"),
 }
 
 
@@ -68,6 +82,34 @@ def apply_rules(quality, spectro, sample, config):
     return RULES[name][0], name
 
 
+def clip01(x):
+    """Squeeze a number into the range 0 to 1."""
+    return max(0.0, min(1.0, float(x)))
+
+
+def error_bar(followup, config):
+    """Half-width of the shift's error bar after re-measuring: the standard error of the readings, but never
+    smaller than the tool's resolution (min_shift_error_eV, half the 0.01 V grid step)."""
+    floor = config["measurement"]["min_shift_error_eV"]
+    error = followup.get("shift_error_eV")
+    return config["measurement"]["error_bar_z"] * max(error or 0.0, floor)
+
+
+def error_bar_clears_line(rule, shift, bar, config):
+    """True when the whole error bar (shift +/- bar) sits on the same side of the line that decided `rule`.
+
+    Consistent needs |shift| + bar below consistent_if_shift_below_eV.
+    Distinct needs shift + bar at or below -distinct_if_left_shift_at_least_eV.
+    Inconclusive rules need no check: they already say "not sure".
+    """
+    s = config["spectroscopy"]
+    if rule == "consistent":
+        return abs(shift) + bar < s["consistent_if_shift_below_eV"]
+    if rule == "distinct":
+        return shift + bar <= -s["distinct_if_left_shift_at_least_eV"]
+    return True
+
+
 def ends_match_reference(scan_shifts, tolerance):
     """True when either END of the line scan has a shift smaller than tolerance (in size).
 
@@ -81,26 +123,108 @@ def ends_match_reference(scan_shifts, tolerance):
 def judge_followup(followup, sample, config):
     """Turn the Measurement agent's new evidence into (label, rule_name), or None if it brought nothing.
 
-    remeasure: the same rules again, on the Quality and Spectroscopy verdicts of the averaged spectrum.
+    remeasure: the same rules again, on the Quality and Spectroscopy verdicts of the averaged spectrum. A
+               Consistent or Distinct call stands only if the shift's whole error bar clears the line
+               (repeats tighten the estimate; if the bar still crosses the line, stay Inconclusive).
     line_scan: Consistent when an end of the scan matches the reference, otherwise it stays right_shift.
     """
     action = followup.get("action")
     if action == "remeasure":
-        return apply_rules(followup["quality"], followup["spectroscopy"], sample, config)
+        label, rule = apply_rules(followup["quality"], followup["spectroscopy"], sample, config)
+        shift = followup["spectroscopy"].get("shift_eV")
+        if label != "Inconclusive" and not error_bar_clears_line(rule, shift, error_bar(followup, config), config):
+            return RULES["still_uncertain"][0], "still_uncertain"
+        return label, rule
     if action == "line_scan":
         tolerance = config["spectroscopy"]["consistent_if_shift_below_eV"]
         if ends_match_reference(followup["scan_shifts"], tolerance):
-            return "Consistent", "line_scan_match"
-        return "Inconclusive", "right_shift"
+            return RULES["line_scan_match"][0], "line_scan_match"
+        return RULES["right_shift"][0], "right_shift"
     return None
 
 
-def orchestrator_agent(case, config=None, use_followups=False, measurement=None):
-    """Run Quality, Spectroscopy and Sample on one case, apply the rules, and return the label.
+def nearest_shift_line(shift, config):
+    """Distance (eV) from the shift to the closest line that would change the answer: -0.06, -0.04 or +0.04."""
+    s = config["spectroscopy"]
+    lines = (-s["distinct_if_left_shift_at_least_eV"], -s["consistent_if_shift_below_eV"],
+             s["consistent_if_shift_below_eV"])
+    return min(abs(shift - x) for x in lines)
 
-    use_followups=True and a measurement function (Step 4's measurement_agent) let an Inconclusive first
-    label be revisited with new evidence. measurement(case, trigger, config) must return a dict with
-    'action' ('remeasure', 'line_scan' or 'none') and the evidence for that action.
+
+def agent_strengths(rule, quality, spectro, sample, config, shift_error=None, scan_shifts=None):
+    """How firmly each agent's evidence supports the label, from 0 (on a decision line) to 1 (far from it).
+
+    quality:      how far the SNR is from min_snr, as a fraction of min_snr.
+    spectroscopy: how far the shift is from the nearest decision line, in units of its uncertainty
+                  (uncertainty_eV for one reading, the tighter error bar after re-measures). For rules that
+                  use the width, also how far the width ratio is from its line; the weaker of the two counts.
+    sample:       how far the nitrogen score is from its threshold, as a fraction of the threshold.
+    """
+    s, o = config["spectroscopy"], config["orchestrator"]
+    uncertainty = shift_error if shift_error else s["uncertainty_eV"]
+    out = {}
+    snr, min_snr = quality.get("snr"), config["quality"]["min_snr"]
+    out["quality"] = clip01(abs(snr - min_snr) / min_snr) if snr is not None else 0.0
+
+    shift, ratio = spectro.get("shift_eV"), spectro.get("width_ratio")
+    if rule == "line_scan_match" and scan_shifts:
+        best_end = min(abs(x) for x in (scan_shifts[0], scan_shifts[-1]) if x is not None)
+        out["spectroscopy"] = clip01((s["consistent_if_shift_below_eV"] - best_end) / s["uncertainty_eV"])
+    elif shift is None:
+        out["spectroscopy"] = 0.0
+    else:
+        strength = clip01(nearest_shift_line(shift, config) / uncertainty)
+        if rule in ("distinct", "not_narrow") and ratio is not None:
+            width = clip01(abs(ratio - s["narrow_peak_width_ratio_below"]) / o["width_ratio_uncertainty"])
+            strength = min(strength, width)
+        out["spectroscopy"] = strength
+
+    score, threshold = sample.get("score"), config["sample"]["peak_over_noise_sigma"]
+    out["sample"] = clip01(abs(score - threshold) / threshold) if score is not None else 0.0
+    return out
+
+
+def confidence_score(rule, strengths, config):
+    """Weigh the agents that matter for this rule into one number from 0 to 1.
+
+    Weights come from config (orchestrator.confidence_weights) and are rescaled over the relevant agents only,
+    so for instance XPS does not count when the peak did not move.
+    """
+    weights = config["orchestrator"]["confidence_weights"]
+    names = RELEVANT[rule]
+    total = sum(weights[n] for n in names)
+    return round(sum(weights[n] * strengths[n] for n in names) / total, 3)
+
+
+def agent_votes(quality, spectro, sample, config):
+    """One plain line per agent saying what its evidence points to."""
+    s = config["spectroscopy"]
+    if quality.get("passed"):
+        q = f"trusted (SNR {quality['snr']:.1f})"
+    else:
+        q = "not trusted" + (f" (SNR {quality['snr']:.1f})" if quality.get("snr") is not None else "")
+    shift = spectro.get("shift_eV")
+    if shift is None:
+        sp = "no peak measured"
+    elif abs(shift) < s["consistent_if_shift_below_eV"]:
+        sp = f"pristine-like (shift {shift:+.3f} eV)"
+    elif shift > 0:
+        sp = f"moved right (shift {shift:+.3f} eV)"
+    elif shift > -s["distinct_if_left_shift_at_least_eV"]:
+        sp = f"grey zone (shift {shift:+.3f} eV)"
+    else:
+        sp = f"nitrogen-like (shift {shift:+.3f} eV, width ratio {spectro['width_ratio']:.2f})"
+    n = {True: "nitrogen present", False: "no nitrogen", None: "unknown"}[sample.get("nitrogen_present")]
+    return {"quality": q, "spectroscopy": sp, "sample": n}
+
+
+def orchestrator_agent(case, config=None, use_followups=False, measurement=None):
+    """Run Quality, Spectroscopy and Sample on one case, weigh their evidence, and return the label.
+
+    Returns the label, the rule that decided it, each agent's vote, a confidence score (0-1) with each agent's
+    part, and a reasons list. use_followups=True plus a measurement function (Step 4's measurement_agent) lets an
+    Inconclusive first label be revisited. measurement(case, trigger, config) returns a dict with 'action'
+    ('remeasure', 'line_scan' or 'none') and the evidence for that action.
     """
     config = config or load_config()
     verdicts = {
@@ -108,26 +232,43 @@ def orchestrator_agent(case, config=None, use_followups=False, measurement=None)
         "spectroscopy": spectroscopy_agent(case, config),
         "sample": sample_agent(case, config),
     }
-    first_label, first_rule = apply_rules(verdicts["quality"], verdicts["spectroscopy"], verdicts["sample"], config)
-    reasons = [v["reason"] for v in verdicts.values()] + [RULES[first_rule][1]]
-    label, rule, followup = first_label, first_rule, None
+    q, sp, smp = verdicts["quality"], verdicts["spectroscopy"], verdicts["sample"]
+    first_label, first_rule = apply_rules(q, sp, smp, config)
+    first_strengths = agent_strengths(first_rule, q, sp, smp, config)
+    first_confidence = confidence_score(first_rule, first_strengths, config)
+    votes = agent_votes(q, sp, smp, config)
+    reasons = [f"{name}: {votes[name]}. {v['reason']}" for name, v in verdicts.items()]
+    reasons.append(f"First call: {first_label} (confidence {first_confidence:.2f}). {RULES[first_rule][1]}")
+    label, rule, strengths, confidence, followup = first_label, first_rule, first_strengths, first_confidence, None
 
     if first_label == "Inconclusive" and use_followups and measurement is not None:
         followup = measurement(case, first_rule, config)
-        reasons.append(followup.get("reason", ""))
-        judged = judge_followup(followup, verdicts["sample"], config)
+        reasons.append("measurement: " + followup.get("reason", ""))
+        judged = judge_followup(followup, smp, config)
         if judged is not None:
             label, rule = judged
-            reasons.append(f"After follow-up: {label} ({rule}).")
+            if followup["action"] == "remeasure":
+                strengths = agent_strengths(rule, followup["quality"], followup["spectroscopy"], smp, config,
+                                            shift_error=error_bar(followup, config))
+            else:
+                strengths = agent_strengths(rule, q, sp, smp, config, scan_shifts=followup["scan_shifts"])
+            confidence = confidence_score(rule, strengths, config)
+            reasons.append(f"After follow-up: {label} (confidence {confidence:.2f}). {RULES[rule][1]}")
 
     return {
         "agent": "orchestrator",
         "label": label,
         "rule": rule,
+        "confidence": confidence,
+        "confidence_parts": {n: round(strengths[n], 3) for n in RELEVANT[rule]},
+        "votes": votes,
         "first_label": first_label,
         "first_rule": first_rule,
+        "first_confidence": first_confidence,
         "verdicts": verdicts,
         "followup": followup,
         "reasons": reasons,
-        "reason": RULES[rule][1] if rule in RULES else "A line-scan end matches the reference: pristine graphene.",
+        "reason": f"{label} (confidence {confidence:.2f}): {RULES[rule][1]}",
     }
+
+

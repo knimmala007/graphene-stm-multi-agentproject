@@ -24,3 +24,11 @@ measurement:
   remeasure_budget: 2
   line_scan_points: 13
   line_scan_step_nm: 0.25
+  min_shift_error_eV: 0.005   # smallest error bar on a shift after repeats: half the 0.01 V grid step
+  error_bar_z: 1.0            # error bar = z x max(standard error of the readings, min_shift_error_eV)
+orchestrator:
+  confidence_weights:         # how much each agent's evidence counts in the confidence score
+    quality: 0.25
+    spectroscopy: 0.5
+    sample: 0.25
+  width_ratio_uncertainty: 0.03   # typical scatter of the width ratio; used only for the confidence score

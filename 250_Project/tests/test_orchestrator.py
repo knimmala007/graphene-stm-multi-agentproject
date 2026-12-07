@@ -75,7 +75,8 @@ def test_every_rule_gives_its_listed_label(config):
         label, name = apply_rules(*verdicts(**kw), config)
         assert label == RULES[name][0]
         names.add(name)
-    assert names == set(RULES)          # every rule is reachable
+    followup_only = {"still_uncertain", "line_scan_match"}
+    assert names == set(RULES) - followup_only          # every first-call rule is reachable
 
 
 def test_thresholds_come_from_the_config(config):
@@ -137,3 +138,56 @@ def test_orchestrator_never_reads_the_answer_key():
     source = (Path(__file__).resolve().parents[1] / "agents" / "orchestrator" / "orchestrator.py").read_text()
     for word in ("key", "expected_label", "manifest", "exam"):
         assert word not in source, word
+
+
+# --- repeats tighten the estimate: the error-bar check ------------------------------------------
+def test_error_bar_must_clear_the_line(config):
+    from agents.orchestrator.orchestrator import error_bar_clears_line
+    assert error_bar_clears_line("consistent", -0.030, 0.005, config) is True
+    assert error_bar_clears_line("consistent", -0.037, 0.005, config) is False     # bar reaches -0.042
+    assert error_bar_clears_line("distinct", -0.070, 0.005, config) is True
+    assert error_bar_clears_line("distinct", -0.058, 0.005, config) is False
+    assert error_bar_clears_line("grey_zone", -0.05, 0.005, config) is True        # Inconclusive needs no check
+
+
+def test_remeasure_on_the_line_stays_inconclusive(config):
+    """Like practice case P0175: three tight readings around -0.04 must not become Consistent."""
+    q, s, n = verdicts(shift=-0.037)
+    followup = {"action": "remeasure", "quality": q, "spectroscopy": s, "shift_error_eV": 0.001}
+    assert judge_followup(followup, n, config) == ("Inconclusive", "still_uncertain")
+
+
+# --- weighing the three agents into a confidence score --------------------------------------------
+def test_confidence_is_between_0_and_1_and_grows_with_margin(config):
+    from agents.orchestrator.orchestrator import agent_strengths, confidence_score
+    q = {"snr": 30.0}
+    smp = {"score": 10.0}
+    near = agent_strengths("consistent", q, {"shift_eV": 0.035}, smp, config)
+    far = agent_strengths("consistent", q, {"shift_eV": 0.000}, smp, config)
+    c_near, c_far = confidence_score("consistent", near, config), confidence_score("consistent", far, config)
+    assert 0.0 <= c_near < c_far <= 1.0
+
+
+def test_tighter_error_raises_grey_zone_confidence(config):
+    """A grey-zone shift is only 0.006 eV from a line: unsure with one reading, surer after repeats."""
+    from agents.orchestrator.orchestrator import agent_strengths
+    one = agent_strengths("grey_zone", {"snr": 30.0}, {"shift_eV": -0.046}, {"score": 1.0}, config)
+    three = agent_strengths("grey_zone", {"snr": 30.0}, {"shift_eV": -0.046}, {"score": 1.0}, config,
+                            shift_error=0.005)
+    assert three["spectroscopy"] > one["spectroscopy"]
+
+
+def test_sample_weight_only_counts_when_it_matters(config):
+    from agents.orchestrator.orchestrator import confidence_score
+    strengths = {"quality": 1.0, "spectroscopy": 1.0, "sample": 0.0}
+    assert confidence_score("consistent", strengths, config) == 1.0      # XPS ignored for an unmoved peak
+    assert confidence_score("distinct", strengths, config) < 1.0         # but counts for Distinct
+
+
+def test_output_records_votes_confidence_and_reasons(practice_cases, config):
+    c = practice_cases("clean_doped")[0]
+    out = orchestrator_agent(c, config)
+    assert set(out["votes"]) == {"quality", "spectroscopy", "sample"}
+    assert 0.0 <= out["confidence"] <= 1.0
+    assert set(out["confidence_parts"]) <= {"quality", "spectroscopy", "sample"}
+    assert len(out["reasons"]) >= 4 and "confidence" in out["reason"]
