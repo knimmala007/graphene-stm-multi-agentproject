@@ -49,7 +49,10 @@ separate deliverables folder. They suit long runs with many helpers, not this pr
 
 ## Where we are (7 December 2026)
 - Step 0 passes inside `.venv` (`source .venv/bin/activate`).
-- No project agents written yet. Next: Batch A (Steps 1-3).
-- Open: which peak the shape test uses (open item 4); keep `min_snr: 5`? (item 5).
+- Batch A (Steps 1-3, 3b) and Batch B (Steps 4-5) done; 78 tests pass.
+- Practice: 292/300 one measurement, 281/300 after follow-up (`python tests/run_practice.py [--followups]`).
+- Next: Step 6 tuning on practice. Candidates: width bar ~0.975 (8 wide doped misses); strong-left-shift rule
+  (if it survives, add to config.yaml AND CLAUDE.md before freezing); SNR bar after averaging (14 noisy doped misses).
+- Open: keep `min_snr: 5`? (item 5).
 - Open: the public GitHub repo contains the paper PDF and figures from it.
 - Owner's instruction: stop at Step 6 and wait for new instructions.
