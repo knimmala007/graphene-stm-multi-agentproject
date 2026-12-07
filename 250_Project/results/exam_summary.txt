@@ -1,0 +1,41 @@
+EXAM (300 cases), frozen config at commit e6bf1370b01bbbf89eafeea88824453431ad2afd
+
+One measurement
+Overall: 300/300 = 100.0%   (baseline 93.7%)
+
+case type                     ours  baseline
+clean_doped              80/80 100%      82%
+clean_pristine           55/55 100%     100%
+doped_missing_xps        30/30 100%     100%
+grey_zone_shift          35/35 100%      86%
+noisy_spectrum           30/30 100%     100%
+patch_edge_right         30/30 100%     100%
+tip_offset_pristine      40/40 100%     100%
+
+Confusion (rows = true, columns = predicted)
+                  Consistent      Distinct  Inconclusive
+Consistent                95             0             0
+Distinct                   0            80             0
+Inconclusive               0             0           125
+
+Worst cell (true Consistent called Distinct): 0
+
+With follow-ups
+Overall: 291/300 = 97.0%   (baseline 89.3%)
+
+case type                     ours  baseline
+clean_doped              80/80 100%      84%
+clean_pristine           55/55 100%     100%
+doped_missing_xps        30/30 100%     100%
+grey_zone_shift          35/35 100%      86%
+noisy_spectrum           21/30  70%      53%
+patch_edge_right         30/30 100%     100%
+tip_offset_pristine      40/40 100%     100%
+
+Confusion (rows = true, columns = predicted)
+                  Consistent      Distinct  Inconclusive
+Consistent               139             0             1
+Distinct                   0            86             7
+Inconclusive               1             0            66
+
+Worst cell (true Consistent called Distinct): 0
