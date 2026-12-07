@@ -60,6 +60,15 @@ separate deliverables folder. They suit long runs with many helpers, not this pr
     the true error rate is below ~1% (rule of three), so exam >= 97% = as expected; 93.7-97% = some overfit;
     below 93.7% = clear overfit, say so in the write-up.
   - follow-up inside 94.0-98.3% = as expected; below = overfit.
+- Step 7 EXAM, run once (commit 57716f2, frozen config e6bf137). Guard now refuses a rerun.
+  - One measurement: 300/300 = 100% (baseline 93.7%). Worst cell 0. Verdict: as expected (>= 97%).
+  - After follow-up: 291/300 = 97.0% (baseline 89.3%), inside the 94.0-98.3% range. Worst cell 0.
+  - All 9 misses are noisy_spectrum: 8 stay Inconclusive (median confidence 0.02), 1 called Consistent
+    (E0066: truly pristine, key says Inconclusive because the generator's averaged SNR is 4.86 < 5).
+- Step 8 done. No thresholds changed after the exam. Optional next: Session 4 demo (Step 9).
+- Write-up limits: synthetic data from 4 maps + 1 XPS curve; line scans share map rows across the split
+  (exam may be optimistic); XPS sees pyridinic N, the shift comes from graphitic N; noisy-case answers use the
+  generator's true SNR, which the agents cannot see.
 - Open: keep `min_snr: 5`? (item 5).
 - Open: the public GitHub repo contains the paper PDF and figures from it.
 - Owner's instruction: stop at Step 6 and wait for new instructions.
