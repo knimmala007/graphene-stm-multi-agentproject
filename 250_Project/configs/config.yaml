@@ -1,14 +1,23 @@
 # Thresholds the agents read (values from the slides; change here, not in code)
 quality:
   min_snr: 5.0            # ASSUMED - confirm with your slides
+  smoothing_sigma_points: 2    # smoothing before taking the peak height; 1 point = 0.01 V
 spectroscopy:
   consistent_if_shift_below_eV: 0.04
   distinct_if_left_shift_at_least_eV: 0.06
   narrow_peak_width_ratio_below: 0.95
   uncertainty_eV: 0.02
+  smoothing_sigma_points: 2             # smoothing before finding and fitting peaks; 1 point = 0.01 V
+  second_peak_window_V: [4.6, 6.3]      # where to look for the second resonance in the reference
+  peak_min_prominence_fraction: 0.15    # how much a peak must stand out, as a fraction of the reference's height range
+  spot_search_half_range_V: 0.30        # how far from the reference peak to look in the spot
+  fit_half_window_V: 0.35               # passed to fer_fit
 sample:
   xps_n1s_eV: 398.4
   peak_over_noise_sigma: 3
+  signal_half_width_eV: 1.5             # signal window = 398.4 plus or minus this
+  background_inner_offset_eV: 4.0       # background windows start this far from 398.4, on both sides
+  background_outer_offset_eV: 7.5       # and end this far
 measurement:
   remeasure_budget: 2
   line_scan_points: 13
