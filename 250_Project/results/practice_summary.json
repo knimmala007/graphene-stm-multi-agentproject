@@ -1,0 +1,150 @@
+{
+  "freeze_commit": "practice (frozen config)",
+  "n_cases": 300,
+  "scores": {
+    "one_measurement": {
+      "accuracy": {
+        "ALL": {
+          "right": 300,
+          "total": 300,
+          "fraction": 1.0
+        },
+        "clean_pristine": {
+          "right": 55,
+          "total": 55,
+          "fraction": 1.0
+        },
+        "tip_offset_pristine": {
+          "right": 40,
+          "total": 40,
+          "fraction": 1.0
+        },
+        "noisy_spectrum": {
+          "right": 30,
+          "total": 30,
+          "fraction": 1.0
+        },
+        "grey_zone_shift": {
+          "right": 35,
+          "total": 35,
+          "fraction": 1.0
+        },
+        "clean_doped": {
+          "right": 80,
+          "total": 80,
+          "fraction": 1.0
+        },
+        "doped_missing_xps": {
+          "right": 30,
+          "total": 30,
+          "fraction": 1.0
+        },
+        "patch_edge_right": {
+          "right": 30,
+          "total": 30,
+          "fraction": 1.0
+        }
+      },
+      "baseline": {
+        "ALL": 0.9366666666666666,
+        "clean_pristine": 1.0,
+        "tip_offset_pristine": 1.0,
+        "noisy_spectrum": 1.0,
+        "grey_zone_shift": 0.8,
+        "clean_doped": 0.85,
+        "doped_missing_xps": 1.0,
+        "patch_edge_right": 1.0
+      },
+      "confusion": {
+        "Consistent": {
+          "Consistent": 95,
+          "Distinct": 0,
+          "Inconclusive": 0
+        },
+        "Distinct": {
+          "Consistent": 0,
+          "Distinct": 80,
+          "Inconclusive": 0
+        },
+        "Inconclusive": {
+          "Consistent": 0,
+          "Distinct": 0,
+          "Inconclusive": 125
+        }
+      },
+      "worst_cell_consistent_called_distinct": 0
+    },
+    "after_followup": {
+      "accuracy": {
+        "ALL": {
+          "right": 289,
+          "total": 300,
+          "fraction": 0.9633333333333334
+        },
+        "clean_pristine": {
+          "right": 55,
+          "total": 55,
+          "fraction": 1.0
+        },
+        "tip_offset_pristine": {
+          "right": 40,
+          "total": 40,
+          "fraction": 1.0
+        },
+        "noisy_spectrum": {
+          "right": 19,
+          "total": 30,
+          "fraction": 0.6333333333333333
+        },
+        "grey_zone_shift": {
+          "right": 35,
+          "total": 35,
+          "fraction": 1.0
+        },
+        "clean_doped": {
+          "right": 80,
+          "total": 80,
+          "fraction": 1.0
+        },
+        "doped_missing_xps": {
+          "right": 30,
+          "total": 30,
+          "fraction": 1.0
+        },
+        "patch_edge_right": {
+          "right": 30,
+          "total": 30,
+          "fraction": 1.0
+        }
+      },
+      "baseline": {
+        "ALL": 0.8933333333333333,
+        "clean_pristine": 1.0,
+        "tip_offset_pristine": 1.0,
+        "noisy_spectrum": 0.5,
+        "grey_zone_shift": 0.8,
+        "clean_doped": 0.8875,
+        "doped_missing_xps": 1.0,
+        "patch_edge_right": 0.9666666666666667
+      },
+      "confusion": {
+        "Consistent": {
+          "Consistent": 135,
+          "Distinct": 0,
+          "Inconclusive": 1
+        },
+        "Distinct": {
+          "Consistent": 0,
+          "Distinct": 87,
+          "Inconclusive": 10
+        },
+        "Inconclusive": {
+          "Consistent": 0,
+          "Distinct": 0,
+          "Inconclusive": 67
+        }
+      },
+      "worst_cell_consistent_called_distinct": 0
+    }
+  }
+}

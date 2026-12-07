@@ -1,0 +1,8 @@
+AGENT SCORECARD (300 practice cases, checked against the answer key)
+agent                             right  missed  total   what is checked
+quality                             300       0    300   pass/fail matches true SNR >= 5
+spectroscopy                        270       0    270   shift within 0.02 eV of the true shift (noisy cases left out)
+sample                              300       0    300   nitrogen found = the case really has an XPS N peak
+measurement                          82      11     93   right after-follow-up label on cases where it spent budget
+orchestrator (one measurement)      300       0    300   final label
+orchestrator (after follow-up)      289      11    300   final label

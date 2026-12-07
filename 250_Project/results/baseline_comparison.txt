@@ -1,0 +1,11 @@
+
+PRACTICE: us vs baseline, case by case
+  one_measurement  ours 300/300  baseline 281/300  only we right 19  only baseline right  0  both wrong  0  McNemar p = 3.8e-06  -> REAL difference (p < 0.05)
+  after_followup   ours 289/300  baseline 268/300  only we right 21  only baseline right  0  both wrong 11  McNemar p = 9.5e-07  -> REAL difference (p < 0.05)
+
+EXAM: us vs baseline, case by case
+  one_measurement  ours 300/300  baseline 281/300  only we right 19  only baseline right  0  both wrong  0  McNemar p = 3.8e-06  -> REAL difference (p < 0.05)
+  after_followup   ours 291/300  baseline 268/300  only we right 24  only baseline right  1  both wrong  8  McNemar p = 1.5e-06  -> REAL difference (p < 0.05)
+
+Practice was used to tune the thresholds, so its gap is partly fitted. The exam (never tuned on,
+run once) is the fair comparison.
