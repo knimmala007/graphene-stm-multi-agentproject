@@ -1,0 +1,116 @@
+# CLAUDE.md — Multi-Agent Comparison of Candidate Sites with Pristine Graphene in STM Data
+
+ENGR 250 course project. The owner is a beginner at projects: explain what you do in plain words,
+keep code simple, and prefer small steps over clever ones. The owner must be able to explain the
+architecture and data flow from memory, so end each session with a short "what we built and how data flows" summary.
+
+## What the project does
+One measured STM spot is compared with a clean (pristine) reference curve taken with the same tip.
+Rule-based agents plus an Orchestrator label it **Consistent**, **Distinct** or **Inconclusive**.
+Consistent = looks like pristine graphene. Distinct = differs the way nitrogen would cause.
+The agents never "place" nitrogen; they judge one measured spot.
+
+Decision rules (values live in `configs/config.yaml`, never hard-code them):
+- shift = peak position at the spot minus peak position in the reference (negative = moved left)
+- |shift| < 0.04 eV -> Consistent
+- left shift >= 0.06 eV AND narrower peak (width ratio < 0.95) AND XPS N 1s peak at 398.4 eV -> Distinct
+- everything else (including the 0.04–0.06 grey zone) -> Inconclusive, then use the follow-up budget:
+  2 re-measures and 1 line scan (13 points, 0.25 nm apart)
+
+## Folder map (read README.md for the full tree)
+- `data/synthetic_dataset/cases/{practice,exam}/` 300 JSON cases each, with `manifest.csv` and `settings.json`
+- `data/digitised/` curves digitised from the paper; `data/validation/` baseline results
+- `src/dataset/generate_dataset.py` builds the 600 cases and holds the `Case` loader, `fer_fit` and `baseline_label`
+- `agents/` one folder per agent (empty for now, see `agents/README.md`)
+- `configs/config.yaml` thresholds; `tests/` exam runner and tests (empty for now)
+- `docs/handoff_deck_source/` source of the 42-slide handoff deck (do not edit)
+
+## Rules you must follow
+1. **Practice vs exam.** Tune thresholds on `practice` ONLY. Freeze them. Run `exam` once at the end.
+   Never read `expected_label` or `expected_label_after_followup` inside an agent. Only the scorer may use them.
+2. Agents are plain Python functions: take a `Case`, return a verdict dict (label or flag, the numbers used,
+   a one-line reason). No LLM calls inside agents. Peak fitting must stay deterministic and testable.
+3. Do not edit anything in `data/` or `src/dataset/generate_dataset.py` unless the owner asks. If something breaks
+   there, explain the problem first. Regenerate data only with the generator (seed 250 gives the same 600 cases).
+4. Thresholds only in `configs/config.yaml`. Read them with `yaml.safe_load`.
+5. Every new function gets a docstring in plain English and at least one test in `tests/`.
+6. Reuse, don't rewrite. `fer_fit` and `baseline_label` in `generate_dataset.py` already work
+   (baseline: 281/300 = 93.7% on one measurement). Match that score first, then improve on it.
+7. Use relative paths from the project root. No absolute paths.
+8. Ask before adding any dependency beyond `requirements.txt`.
+
+## How to work (this keeps it fast)
+- **Plan first.** Before each batch below, show a short plan (files you will create, tests you will write, what "done" means)
+  and wait for the owner to say "go". The owner may use plan mode.
+- **Tests are the finish line.** Each step is done only when its test passes. Run the tests yourself and show the result.
+- **Batch independent work.** Build agents that do not depend on each other in the same session.
+- **One step, one commit.** Commit after every step. Do not commit data you did not change.
+- **Explain as you go.** After each batch give a 5-line plain-English summary: what each new file does,
+  and where data enters and leaves it.
+- **Stay inside the step.** Do not start the next step or change files outside the current one without asking.
+
+## Work plan: 4 sessions
+
+### Session 1: Setup, then Batch A (Steps 0–3)
+Step 0. Setup check
+```
+pip install -r requirements.txt
+python -c "import json,glob; print(len(glob.glob('data/synthetic_dataset/cases/practice/*.json')), len(glob.glob('data/synthetic_dataset/cases/exam/*.json')))"
+```
+Expect `300 300`. Open one case with the `Case` loader and print the shapes of `c.V`, `c.spot`, `c.reference`.
+Stop and report before continuing.
+
+Batch A (independent, build all three together, one test file each):
+- Step 1. Quality agent (`agents/quality/quality.py`): SNR check, returns pass/fail + SNR.
+  Done when: every `noisy_spectrum` practice case has lower SNR than the median `clean_pristine` case, and the test passes.
+- Step 2. Spectroscopy agent (`agents/spectroscopy/spectroscopy.py`): peak positions, shift (eV), width ratio. Reuse `fer_fit`.
+  Done when: shift on `clean_pristine` practice cases is near 0 (median |shift| < 0.02 eV) and on `clean_doped` is negative.
+  First ask the owner which peak the shape test uses (see Open item 4).
+- Step 3. Sample agent (`agents/sample/sample.py`): line-background test for the N 1s peak at 398.4 eV.
+  Done when: all `clean_doped` cases report nitrogen present and `doped_missing_xps` cases do not.
+
+### Session 2: Batch B (Steps 4–5) and the practice scorer
+- Step 4. Measurement agent (`agents/measurement/measurement.py`): spends the budget with `c.remeasure()` and
+  `c.line_scan()`. It runs only when the first call is Inconclusive.
+- Step 5. Orchestrator (`agents/orchestrator/orchestrator.py`): collects the verdicts, applies the config rules,
+  returns the label plus a short list of reasons.
+- Write `tests/run_practice.py`: score the 300 practice cases, print accuracy overall and per case type,
+  and a confusion table (worst cell: true Consistent but called Distinct).
+Done when: practice accuracy on one measurement is at least the baseline's practice accuracy (about 93%), and all tests pass.
+
+### Session 3: Tune, freeze, exam (Steps 6–8)
+- Step 6. Tune on practice only. Change values in `config.yaml`, never code. Propose one change at a time and say what it
+  should fix before applying it. Stop when accuracy no longer improves. Then freeze the config and commit it
+  with the message "Freeze thresholds before exam".
+- Step 7. Write `tests/run_exam.py`: runs the frozen agents ONCE on the 300 exam cases and saves `results/exam_predictions.csv`,
+  plus accuracy, per-type accuracy and the confusion table. After seeing the exam result, do not change any thresholds.
+- Step 8. Done check. The project is finished when: all agents have passing tests, the exam has been run once,
+  the results file and confusion table are saved, and exam accuracy is compared with the 93.7% baseline.
+
+### Session 4: Demo (Step 9, optional)
+- Precompute results for all 600 cases into one CSV so the app loads instantly.
+- Write `app.py` in Streamlit with three screens: pick a case and plot spot vs reference; show each agent's verdict and the
+  Orchestrator's label (with follow-up if Inconclusive); reveal the answer key and the exam scores.
+- Host on Streamlit Community Cloud (or Hugging Face Spaces) and keep a local copy as a backup. No database needed:
+  data lives in the repo as files.
+
+## Commit rhythm (keep it simple)
+```
+git status --short
+git add <only the files for this step>
+git commit -m "Step N: short plain description"
+```
+
+## Open items (do not silently decide these — ask the owner)
+1. The `Boundary` case type is not generated yet (the generator has 7 types).
+2. The v3.1 slide results did not come from this dataset.
+3. Needle count is assumed to be 8 (`--n-tips 8`); waiting on a teammate to confirm.
+4. The shape check is on the FIRST peak in the deck but the SECOND resonance in the code. Ask before Step 2.
+5. `min_snr: 5` is an assumption.
+6. "4.6 (100:1)" is read as ln(100); not confirmed.
+7. The Measurement agent (v2) is missing from deck slides 14–17 and the speech scripts.
+
+## Known limits
+All spots come from 4 maps and 1 XPS curve, with synthetic variations added. Line scans read neighbouring map rows across the
+practice/exam split, so exam accuracy may be optimistic. The dataset tests the method on realistic data; it does not prove it
+works on a new lab's samples. Say so in any write-up.

@@ -1,0 +1,15 @@
+# Thresholds the agents read (values from the slides; change here, not in code)
+quality:
+  min_snr: 5.0            # ASSUMED - confirm with your slides
+spectroscopy:
+  consistent_if_shift_below_eV: 0.04
+  distinct_if_left_shift_at_least_eV: 0.06
+  narrow_peak_width_ratio_below: 0.95
+  uncertainty_eV: 0.02
+sample:
+  xps_n1s_eV: 398.4
+  peak_over_noise_sigma: 3
+measurement:
+  remeasure_budget: 2
+  line_scan_points: 13
+  line_scan_step_nm: 0.25
