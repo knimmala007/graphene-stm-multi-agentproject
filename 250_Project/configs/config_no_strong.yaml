@@ -1,0 +1,39 @@
+# SIDE CONFIG (7 Dec 2026, after the exam): the frozen config.yaml WITHOUT the Step 6 strong-left-shift rule.
+# Owner request: show performance with that rule undone. config.yaml stays frozen; nothing was tuned here.
+# Every other value is identical to config.yaml (tests/test_compare_configs.py checks this).
+# Thresholds the agents read (values from the slides; change here, not in code)
+quality:
+  min_snr: 5.0            # ASSUMED - confirm with your slides
+  smoothing_sigma_points: 2    # smoothing before taking the peak height; 1 point = 0.01 V
+  max_flat_run_points: 10      # fail if this many points in a row are identical (dead stretch); real curves max 3
+spectroscopy:
+  consistent_if_shift_below_eV: 0.04
+  distinct_if_left_shift_at_least_eV: 0.06
+  narrow_peak_width_ratio_below: 0.95
+  uncertainty_eV: 0.02
+  smoothing_sigma_points: 2             # smoothing before finding and fitting peaks; 1 point = 0.01 V
+  second_peak_window_V: [4.6, 6.3]      # where to look for the second resonance in the reference
+  peak_min_prominence_fraction: 0.15    # how much a peak must stand out, as a fraction of the reference's height range
+  spot_search_half_range_V: 0.30        # how far from the reference peak to look in the spot
+  fit_half_window_V: 0.35               # passed to fer_fit
+  odd_shape_prominence_fraction: 0.2    # an extra peak this tall (x the fit window's height range) near the main one = odd shape
+sample:
+  xps_n1s_eV: 398.4
+  peak_over_noise_sigma: 3
+  signal_half_width_eV: 1.5             # signal window = 398.4 plus or minus this
+  background_inner_offset_eV: 4.0       # background windows start this far from 398.4, on both sides
+  background_outer_offset_eV: 7.5       # and end this far
+measurement:
+  remeasure_budget: 2
+  line_scan_points: 13
+  line_scan_step_nm: 0.25
+  min_snr_after_remeasure: 4.7  # Step 6: SNR bar for the AVERAGED spectrum (first call still uses quality.min_snr)
+                                # safe band on practice 4.55-4.8 (below 4.55 adds wrong Consistent); 4.7 = middle
+  min_shift_error_eV: 0.005   # smallest error bar on a shift after repeats: half the 0.01 V grid step
+  error_bar_z: 1.0            # error bar = z x max(standard error of the readings, min_shift_error_eV)
+orchestrator:
+  confidence_weights:         # how much each agent's evidence counts in the confidence score
+    quality: 0.25
+    spectroscopy: 0.5
+    sample: 0.25
+  width_ratio_uncertainty: 0.03   # typical scatter of the width ratio; used only for the confidence score
