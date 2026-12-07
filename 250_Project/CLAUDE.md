@@ -22,7 +22,9 @@ Decision rules (values live in `configs/config.yaml`, never hard-code them):
   2 re-measures and 1 line scan (13 points, 0.25 nm apart)
 
 ## Folder map (read README.md for the full tree)
-- `data/synthetic_dataset/cases/{practice,exam}/` 300 JSON cases each, with `manifest.csv` and `settings.json`
+- `data/synthetic_dataset/cases/{practice,exam}/` 300 JSON cases each
+- `data/synthetic_dataset/manifest.csv` one row per case (both splits). The generator also writes `settings.json` next to it,
+  but that file is not in the repo.
 - `data/digitised/` curves digitised from the paper; `data/validation/` baseline results
 - `src/dataset/generate_dataset.py` builds the 600 cases and holds the `Case` loader, `fer_fit` and `baseline_label`
 - `agents/` one folder per agent (empty for now, see `agents/README.md`)
