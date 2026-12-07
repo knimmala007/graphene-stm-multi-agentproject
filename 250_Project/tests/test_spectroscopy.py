@@ -11,8 +11,8 @@ from agents.spectroscopy.spectroscopy import spectroscopy_agent
 V = np.round(np.arange(2.60, 6.9001, 0.01), 2)
 
 VERDICT_KEYS = {"agent", "fit_ok", "ref_peak_eV", "spot_peak_eV", "shift_eV",
-                "ref_width_eV", "spot_width_eV", "width_ratio", "reason"}
-NUMBER_KEYS = VERDICT_KEYS - {"agent", "fit_ok", "reason"}
+                "ref_width_eV", "spot_width_eV", "width_ratio", "extra_peaks", "odd_shape", "reason"}
+NUMBER_KEYS = VERDICT_KEYS - {"agent", "fit_ok", "reason", "extra_peaks", "odd_shape"}
 
 
 class FakeCase:
@@ -45,6 +45,7 @@ def config():
         "peak_min_prominence_fraction": 0.15,
         "spot_search_half_range_V": 0.30,
         "fit_half_window_V": 0.35,
+        "odd_shape_prominence_fraction": 0.2,
     })
     return c
 
@@ -133,6 +134,28 @@ def test_verdict_keys_and_plain_types(config):
     for name in NUMBER_KEYS:
         assert type(good[name]) is float
         assert bad[name] is None
+    assert type(good["extra_peaks"]) is int and type(good["odd_shape"]) is bool
+    assert bad["extra_peaks"] is None and bad["odd_shape"] is None
+
+
+# --- odd shapes ------------------------------------------------------------------------------
+def test_single_peak_is_normal_shape(config):
+    verdict = spectroscopy_agent(FakeCase(three_peaks(), three_peaks()), config)
+    assert verdict["odd_shape"] is False and verdict["extra_peaks"] == 0
+
+
+def test_two_merged_peaks_are_odd_shape(config):
+    # The spot's second resonance is split into two bumps 0.18 V apart (like a boundary row).
+    spot = peak(3.8, 0.10, 1.0) + peak(5.06, 0.04, 1.0) + peak(5.24, 0.04, 0.8) + peak(5.9, 0.10, 2.0)
+    verdict = spectroscopy_agent(FakeCase(spot, three_peaks()), config)
+    assert verdict["odd_shape"] is True and verdict["extra_peaks"] >= 1
+    assert "odd shape" in verdict["reason"]
+
+
+def test_clean_practice_cases_are_never_odd(practice_cases, config):
+    for case_type in ("clean_pristine", "tip_offset_pristine", "clean_doped"):
+        for case in practice_cases(case_type):
+            assert spectroscopy_agent(case, config)["odd_shape"] is False
 
 
 def test_works_without_config_argument():

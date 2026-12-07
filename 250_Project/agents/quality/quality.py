@@ -15,6 +15,19 @@ def decide(snr, min_snr):
     return passed, reason
 
 
+def longest_flat_run(spectrum):
+    """Return the most points in a row that have exactly the same value.
+
+    Real noisy curves never stay perfectly still for long; a long flat run means the
+    instrument stopped recording (a dead stretch), even though it lowers the noise estimate.
+    """
+    longest = run = 1
+    for step in np.diff(spectrum):
+        run = run + 1 if step == 0 else 1
+        longest = max(longest, run)
+    return longest
+
+
 def measure_snr(spectrum, smoothing_points):
     """Return (snr, noise, height) for one spectrum.
 
@@ -37,13 +50,24 @@ def quality_agent(case, config=None, spectrum=None):
     settings = config["quality"]
     spectrum = case.spot if spectrum is None else spectrum
     verdict = {"agent": "quality", "passed": False, "snr": None, "noise_sigma": None,
-               "peak_height": None, "min_snr": float(settings["min_snr"]), "reason": ""}
+               "peak_height": None, "flat_run_points": None, "min_snr": float(settings["min_snr"]),
+               "reason": ""}
 
+    # Check 1: is the curve complete (right length, no missing values)?
     if not is_usable(spectrum, len(case.V)):
         verdict["reason"] = "Spectrum is unusable: wrong length, or contains NaN or infinity."
         return verdict
 
-    snr, noise, height = measure_snr(np.asarray(spectrum, dtype=float), settings["smoothing_sigma_points"])
+    # Check 2: does it have a dead stretch where the values stop changing?
+    spectrum = np.asarray(spectrum, dtype=float)
+    flat = longest_flat_run(spectrum)
+    verdict["flat_run_points"] = int(flat)
+    if flat >= settings["max_flat_run_points"]:
+        verdict["reason"] = f"Spectrum is unusable: {flat} points in a row are identical (a dead stretch)."
+        return verdict
+
+    # Check 3: is the signal strong enough compared with the noise?
+    snr, noise, height = measure_snr(spectrum, settings["smoothing_sigma_points"])
     passed, reason = decide(snr, settings["min_snr"])
     verdict.update(passed=bool(passed), snr=float(snr), noise_sigma=float(noise),
                    peak_height=float(height), reason=reason)

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from agents.common import load_config
-from agents.quality.quality import decide, quality_agent
+from agents.quality.quality import decide, longest_flat_run, quality_agent
 
 V = np.round(np.arange(2.60, 6.9001, 0.01), 2)
 
@@ -24,6 +24,7 @@ def config():
     """A copy of the config with min_snr fixed at 5, so Step 6 tuning cannot break these tests."""
     c = copy.deepcopy(load_config())
     c["quality"]["min_snr"] = 5.0
+    c["quality"]["max_flat_run_points"] = 10
     return c
 
 
@@ -64,8 +65,29 @@ def test_min_snr_comes_from_config(config):
 
 def test_verdict_keys_and_plain_types(config, practice_cases):
     verdict = quality_agent(practice_cases("clean_pristine")[0], config)
-    assert set(verdict) == {"agent", "passed", "snr", "noise_sigma", "peak_height", "min_snr", "reason"}
+    assert set(verdict) == {"agent", "passed", "snr", "noise_sigma", "peak_height", "flat_run_points",
+                            "min_snr", "reason"}
     assert type(verdict["passed"]) is bool and type(verdict["snr"]) is float
+    assert type(verdict["flat_run_points"]) is int
+
+
+# --- dead stretches (flat runs) -------------------------------------------------------------
+def test_longest_flat_run():
+    assert longest_flat_run(np.array([1.0, 2.0, 3.0])) == 1
+    assert longest_flat_run(np.array([1.0, 2.0, 2.0, 2.0, 3.0, 3.0])) == 3
+
+
+def test_dead_stretch_fails_even_though_snr_looks_high(config, practice_cases):
+    case = practice_cases("clean_pristine")[0]
+    dead = np.where((case.V > 5.0) & (case.V < 6.0), 0.0, case.spot)
+    verdict = quality_agent(case, config, spectrum=dead)
+    assert verdict["passed"] is False and "dead stretch" in verdict["reason"]
+
+
+def test_no_practice_curve_has_a_dead_stretch(config, practice_cases):
+    for case_type in ("clean_pristine", "clean_doped", "noisy_spectrum"):
+        for case in practice_cases(case_type):
+            assert quality_agent(case, config)["flat_run_points"] < config["quality"]["max_flat_run_points"]
 
 
 # --- done-when, on practice cases ---------------------------------------------------------

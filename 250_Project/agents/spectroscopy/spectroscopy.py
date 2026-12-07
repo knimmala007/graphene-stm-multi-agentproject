@@ -21,8 +21,25 @@ def empty_verdict(reason):
         "ref_width_eV": None,
         "spot_width_eV": None,
         "width_ratio": None,
+        "extra_peaks": None,
+        "odd_shape": None,
         "reason": reason,
     }
+
+
+def count_extra_peaks(V, spot_smooth, spot_peak_V, half_window, prominence_fraction):
+    """Count peaks other than the main one inside the fit window around the spot's peak.
+
+    A second bump there (two peaks merged, e.g. on a boundary) makes the width meaningless.
+    A bump counts when it stands out by prominence_fraction x the window's height range.
+    """
+    inside = np.abs(V - spot_peak_V) <= half_window
+    window = spot_smooth[inside]
+    height_range = float(np.max(window) - np.min(window))
+    if height_range <= 0:
+        return 0
+    peaks, _ = find_peaks(window, prominence=prominence_fraction * height_range)
+    return max(len(peaks) - 1, 0)
 
 
 def find_reference_peak(V, ref_smooth, window, prominence_fraction):
@@ -95,6 +112,9 @@ def spectroscopy_agent(case, config=None, spectrum=None):
 
     shift = spot_peak - ref_peak
     ratio = spot_width / max(ref_width, 1e-6)          # 1e-6 only stops a divide-by-zero
+    extra = count_extra_peaks(V, spot_smooth, spot_guess, half_window,
+                              settings["odd_shape_prominence_fraction"])
+    shape = f"odd shape ({extra} extra peak{'s' if extra > 1 else ''} next to the main one)" if extra else "normal shape"
     return {
         "agent": "spectroscopy",
         "fit_ok": True,
@@ -104,5 +124,7 @@ def spectroscopy_agent(case, config=None, spectrum=None):
         "ref_width_eV": float(ref_width),
         "spot_width_eV": float(spot_width),
         "width_ratio": float(ratio),
-        "reason": f"Peak shift {shift:+.3f} eV, width ratio {ratio:.2f}.",
+        "extra_peaks": int(extra),
+        "odd_shape": bool(extra > 0),
+        "reason": f"Peak shift {shift:+.3f} eV, width ratio {ratio:.2f}, {shape}.",
     }
