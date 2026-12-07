@@ -4,3 +4,4 @@ pandas
 pyyaml
 pytest
 matplotlib
+streamlit
